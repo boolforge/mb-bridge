@@ -9,15 +9,22 @@ on:
 permissions:
   contents: read
 
-jobs:
-  build:
-    name: build and smoke test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
-      - name: build the Rust daemon (zero dependencies)
-        run: cargo build --release --manifest-path rust/Cargo.toml
+jobs:
+  syntax:
+    name: syntax and workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: lint GitHub Actions workflows
+        uses: rhysd/actionlint@914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
 
       - name: shell syntax
         run: |
@@ -26,11 +33,70 @@ jobs:
           bash -n ci/owner-proof.sh
           sh -n ci/phone-proof.sh
 
-      - name: python syntax
+      - name: Python syntax
+        env:
+          PYTHONPYCACHEPREFIX: ${{ runner.temp }}/pycache
         run: python3 -m py_compile thorium/thorium-cdp-ctl thorium/thorium-cdp-bridge
 
-      - name: node syntax
+      - name: Node syntax
         run: node --check gateway.mjs
 
-      - name: smoke test of the daemon
+  build-smoke:
+    name: build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: build the Rust daemon (zero dependencies)
+        run: cargo build --release --manifest-path rust/Cargo.toml
+
+      - name: smoke test the daemon
         run: bash ci/smoke-test.sh
+
+  rust-quality:
+    name: Rust tests and clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path rust/Cargo.toml
+
+      - name: Reject Rust clippy warnings
+        run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+
+  required:
+    name: required
+    if: always()
+    needs:
+      - syntax
+      - build-smoke
+      - rust-quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail unless both independent jobs passed
+        env:
+          SYNTAX_RESULT: ${{ needs.syntax.result }}
+          BUILD_RESULT: ${{ needs.build-smoke.result }}
+          RUST_RESULT: ${{ needs.rust-quality.result }}
+        run: |
+          set -euo pipefail
+          test "$SYNTAX_RESULT" = success || {
+            echo "Syntax/workflow validation failed or was cancelled: $SYNTAX_RESULT"
+            exit 1
+          }
+          test "$BUILD_RESULT" = success || {
+            echo "Build/smoke validation failed or was cancelled: $BUILD_RESULT"
+            exit 1
+          }
+          test "$RUST_RESULT" = success || {
+            echo "Rust tests/clippy failed or were cancelled: $RUST_RESULT"
+            exit 1
+          }

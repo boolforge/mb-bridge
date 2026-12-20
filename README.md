@@ -50,6 +50,7 @@ browser**: Thorium opens one per instance (it changes with every restart, e.g.
 
 ## Documentation
 - See [`EVOLUTION_AND_FORENSICS.md`](EVOLUTION_AND_FORENSICS.md) for the full version-by-version evolution, root-cause forensics, fixed bugs, and chaos/fuzz benchmark results.
+- See [`CI.md`](CI.md) for the parallel CI jobs and the required aggregate check.
 
 ## Build & Install
 ```bash
