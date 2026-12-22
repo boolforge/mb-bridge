@@ -1,4 +1,4 @@
-//! agy-bridged v2.0 — Ultra-lightweight (<2MB RSS), zero-dependency Rust MCP Gateway,
+//! mb-bridged v2.0 — Ultra-lightweight (<2MB RSS), zero-dependency Rust MCP Gateway,
 //! Root/Shizuku Device Controller, Thorium CDP Proxy & Self-Healing Android Supervisor.
 
 use std::collections::HashMap;
@@ -341,10 +341,10 @@ fn protect_from_oom() {
 }
 
 fn load_or_create_token(home: &str) -> String {
-    if let Ok(t) = env::var("AGY_BRIDGE_TOKEN") {
+    if let Ok(t) = env::var("MB_BRIDGE_TOKEN") {
         if !t.is_empty() { return t; }
     }
-    let path = format!("{}/agy-bridge/token", home);
+    let path = format!("{}/mb-bridge/token", home);
     if let Ok(s) = fs::read_to_string(&path) {
         let t = s.trim().to_string();
         if !t.is_empty() { return t; }
@@ -355,7 +355,7 @@ fn load_or_create_token(home: &str) -> String {
     }
     let mut hex = String::from("agy_");
     for b in buf { hex.push_str(&format!("{:02x}", b)); }
-    let _ = fs::create_dir_all(format!("{}/agy-bridge", home));
+    let _ = fs::create_dir_all(format!("{}/mb-bridge", home));
     let _ = fs::write(&path, format!("{}\n", hex));
     hex
 }
@@ -370,7 +370,7 @@ const DEVICE_TOOLS_JSON: &str = r#"{"tools":[
 {"name":"open_app","description":"[ClosePaw] Launch any Android app by package name.","inputSchema":{"type":"object","properties":{"package":{"type":"string"}},"required":["package"]}},
 {"name":"screen_capture","description":"[ClosePaw] Capture live Android screen to PNG via root screencap.","inputSchema":{"type":"object","properties":{"out_path":{"type":"string"}}}},
 {"name":"device_doctor","description":"[Shelly] Full self-diagnostic report: cgroup, RSS KB, uptime, battery, memory.","inputSchema":{"type":"object","properties":{}}},
-{"name":"memory_note","description":"[ClosePaw] Read/append persistent on-device agent memory (~/agy-bridge/memory.md).","inputSchema":{"type":"object","properties":{"op":{"type":"string","enum":["read","append"]},"note":{"type":"string"}},"required":["op"]}},
+{"name":"memory_note","description":"[ClosePaw] Read/append persistent on-device agent memory (~/mb-bridge/memory.md).","inputSchema":{"type":"object","properties":{"op":{"type":"string","enum":["read","append"]},"note":{"type":"string"}},"required":["op"]}},
 {"name":"packages","description":"Manage Android packages: list, force_stop, clear_data, install, uninstall, info.","inputSchema":{"type":"object","properties":{"op":{"type":"string","enum":["list","force_stop","clear_data","install","uninstall","info"]},"target":{"type":"string"}},"required":["op"]}},
 {"name":"notify","description":"Read active Android notifications or post a status bar notification.","inputSchema":{"type":"object","properties":{"op":{"type":"string","enum":["list","post"]},"title":{"type":"string"},"text":{"type":"string"}},"required":["op"]}},
 {"name":"net_info","description":"Live network forensics: IPs, routes, Tailscale, listening ports.","inputSchema":{"type":"object","properties":{}}},
@@ -382,7 +382,7 @@ const DEVICE_TOOLS_JSON: &str = r#"{"tools":[
 {"name":"read_file","description":"Read a text file from the Android device.","inputSchema":{"type":"object","properties":{"path":{"type":"string"},"max_bytes":{"type":"number"}},"required":["path"]}},
 {"name":"write_file","description":"Write or overwrite a text file on the Android device.","inputSchema":{"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}},
 {"name":"list_dir","description":"List files and directories at a given path.","inputSchema":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}},
-{"name":"device_stats","description":"Return live agy-bridged RSS memory, uptime, and Android memory stats.","inputSchema":{"type":"object","properties":{}}}
+{"name":"device_stats","description":"Return live mb-bridged RSS memory, uptime, and Android memory stats.","inputSchema":{"type":"object","properties":{}}}
 ]}"#;
 
 fn run_root_cmd(cmd: &str) -> Result<String, String> {
@@ -411,7 +411,7 @@ fn handle_device_mcp(cfg: &Config, req: &Json) -> Option<String> {
         "notifications/initialized" => None,
         "ping" => Some(format!(r#"{{"jsonrpc":"2.0","id":{},"result":{{}}}}"#, id_str)),
         "initialize" => Some(format!(
-            r#"{{"jsonrpc":"2.0","id":{},"result":{{"protocolVersion":"2024-11-05","capabilities":{{"tools":{{}}}},"serverInfo":{{"name":"agy-bridged","version":"4.0.0"}}}}}}"#,
+            r#"{{"jsonrpc":"2.0","id":{},"result":{{"protocolVersion":"2024-11-05","capabilities":{{"tools":{{}}}},"serverInfo":{{"name":"mb-bridged","version":"4.0.0"}}}}}}"#,
             id_str
         )),
         "tools/list" => Some(format!(r#"{{"jsonrpc":"2.0","id":{},"result":{}}}"#, id_str, DEVICE_TOOLS_JSON)),
@@ -529,7 +529,7 @@ fn handle_device_mcp(cfg: &Config, req: &Json) -> Option<String> {
                     (false, doc.to_json_string())
                 }
                 "memory_note" => {
-                    let mem_path = format!("{}/agy-bridge/memory.md", cfg.home);
+                    let mem_path = format!("{}/mb-bridge/memory.md", cfg.home);
                     let op = args.and_then(|a| a.get("op")).and_then(|v| v.as_str()).unwrap_or("read");
                     if op == "append" {
                         let note = args.and_then(|a| a.get("note")).and_then(|v| v.as_str()).unwrap_or("");
@@ -561,7 +561,7 @@ fn handle_device_mcp(cfg: &Config, req: &Json) -> Option<String> {
                 "notify" => {
                     let op = args.and_then(|a| a.get("op")).and_then(|v| v.as_str()).unwrap_or("list");
                     let cmd = if op == "post" {
-                        let title = args.and_then(|a| a.get("title")).and_then(|v| v.as_str()).unwrap_or("agy-bridge").replace('\'', "");
+                        let title = args.and_then(|a| a.get("title")).and_then(|v| v.as_str()).unwrap_or("mb-bridge").replace('\'', "");
                         let text = args.and_then(|a| a.get("text")).and_then(|v| v.as_str()).unwrap_or("").replace('\'', "");
                         format!("cmd notification post -t '{}' agy_tag '{}'", title, text)
                     } else {
@@ -728,12 +728,12 @@ fn thorium_socket_present() -> bool {
 
 /// True when a deploy of the bridge is in flight.
 ///
-/// `agy-bridge start` holds the lock while it installs the scripts and restarts
+/// `mb-bridge start` holds the lock while it installs the scripts and restarts
 /// the gateway: the supervisor must not touch the browser during that window, or
 /// it would undo the deploy of the owner.  A deploy that died does not block the
 /// CDP for ever: the lock is ignored after the grace period.
 fn deploy_in_flight(home: &str) -> bool {
-    let path = format!("{}/agy-bridge/deploy.lock", home);
+    let path = format!("{}/mb-bridge/deploy.lock", home);
     match fs::metadata(&path) {
         Ok(meta) => match meta.modified().ok().and_then(|t| t.elapsed().ok()) {
             Some(age) => age.as_secs() < 900,
@@ -755,7 +755,7 @@ fn cdp_version(cfg: &Config) -> Option<String> {
     let mut sock = TcpStream::connect(&addr).ok()?;
     let _ = sock.set_read_timeout(Some(Duration::from_secs(5)));
     let req = format!(
-        "GET /json/version HTTP/1.1\r\nHost: {}\r\nUser-Agent: agy-bridged\r\nConnection: close\r\n\r\n",
+        "GET /json/version HTTP/1.1\r\nHost: {}\r\nUser-Agent: mb-bridged\r\nConnection: close\r\n\r\n",
         addr
     );
     if sock.write_all(req.as_bytes()).is_err() {
@@ -905,7 +905,7 @@ fn handle_client(mut stream: TcpStream, cfg: Arc<Config>) {
 
     if path == "/health" {
         let body = format!(
-            r#"{{"ok":true,"service":"agy-bridged","version":"5.4.0","pid":{},"rss_kb":{},"uptime_s":{},"req_total":{},"req_err":{},"active_conns":{},"cdp_socket":{},"cdp_ok":{}}}"#,
+            r#"{{"ok":true,"service":"mb-bridged","version":"5.4.0","pid":{},"rss_kb":{},"uptime_s":{},"req_total":{},"req_err":{},"active_conns":{},"cdp_socket":{},"cdp_ok":{}}}"#,
             std::process::id(),
             read_rss_kb(),
             cfg.started_at.elapsed().as_secs(),
@@ -944,7 +944,7 @@ fn handle_client(mut stream: TcpStream, cfg: Arc<Config>) {
 
     if path == "/info" {
         let info = format!(
-            r#"{{"ok":true,"service":"agy-bridged","version":"5.3.0","rss_kb":{},"uptime_s":{},"max_concurrent":{},"servers":["device","thorium-devtools","thorium-superpowers"],"endpoints":{{"streamableHttp":"/mcp/<server>","cdp":"/cdp/json/version"}},"cdp":{{"socket":{},"ok":{},"port":{}}},"sshPort":8022,"adbPort":5555}}"#,
+            r#"{{"ok":true,"service":"mb-bridged","version":"5.3.0","rss_kb":{},"uptime_s":{},"max_concurrent":{},"servers":["device","thorium-devtools","thorium-superpowers"],"endpoints":{{"streamableHttp":"/mcp/<server>","cdp":"/cdp/json/version"}},"cdp":{{"socket":{},"ok":{},"port":{}}},"sshPort":8022,"adbPort":5555}}"#,
             read_rss_kb(), cfg.started_at.elapsed().as_secs(), MAX_CONCURRENT,
             thorium_socket_present(), CDP_OK.load(Ordering::Relaxed), cfg.cdp_port
         );
@@ -1009,9 +1009,9 @@ fn handle_client(mut stream: TcpStream, cfg: Arc<Config>) {
 }
 
 fn main() {
-    let home = env::var("HOME").unwrap_or_else(|_| "/data/user/0/com.agy/files".into());
+    let home = env::var("HOME").unwrap_or_else(|_| "/data/data/com.termux/files/home".into());
     let prefix = env::var("PREFIX").unwrap_or_else(|_| format!("{}/usr", home));
-    let port: u16 = env::var("AGY_BRIDGE_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(8787);
+    let port: u16 = env::var("MB_BRIDGE_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(8787);
     let cdp_port: u16 = env::var("THORIUM_CDP_PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(9222);
     let token = load_or_create_token(&home);
 
@@ -1071,7 +1071,7 @@ fn main() {
         .spawn(move || loop {
             let _ = Command::new("/system/bin/sh")
                 .args(["-c", &format!(
-                    "HOME={} PREFIX={} LD_LIBRARY_PATH={}/lib PATH={}/bin:/system/bin {}/bin/agy-bridge export-prompt >/dev/null 2>&1",
+                    "HOME={} PREFIX={} LD_LIBRARY_PATH={}/lib PATH={}/bin:/system/bin {}/bin/mb-bridge export-prompt >/dev/null 2>&1",
                     home_bg, prefix_bg, prefix_bg, prefix_bg, prefix_bg
                 )])
                 .status();
@@ -1079,9 +1079,9 @@ fn main() {
         });
 
     let listener = TcpListener::bind(format!("0.0.0.0:{}", cfg.port))
-        .expect("Failed to bind agy-bridged port");
+        .expect("Failed to bind mb-bridged port");
     let mut last_reap = Instant::now();
-    eprintln!("[agy-bridged] v5.2 hybrid-nonblocking listening on 0.0.0.0:{} (PID {}, RSS {} KB)", cfg.port, std::process::id(), read_rss_kb());
+    eprintln!("[mb-bridged] v5.2 hybrid-nonblocking listening on 0.0.0.0:{} (PID {}, RSS {} KB)", cfg.port, std::process::id(), read_rss_kb());
 
     for stream in listener.incoming().flatten() {
         if ACTIVE_CONNS.load(Ordering::Relaxed) >= 8 {

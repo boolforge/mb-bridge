@@ -28,7 +28,7 @@ jobs:
 
       - name: shell syntax
         run: |
-          bash -n bin/agy-bridge
+          bash -n bin/mb-bridge
           bash -n thorium/thorium-cdp-watchdog
           bash -n ci/owner-proof.sh
           sh -n ci/phone-proof.sh

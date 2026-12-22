@@ -2,7 +2,7 @@
 # Thorium CDP watchdog: keeps the DevTools socket of Thorium alive.
 #
 # WHY: the phone freezes the cached apps under memory pressure.  The bridge
-# (agy-bridged) is OOM-protected (oom_score_adj=-1000) but the Thorium browser
+# (mb-bridged) is OOM-protected (oom_score_adj=-1000) but the Thorium browser
 # is NOT, so the browser dies and the DevTools socket @chrome_devtools_remote
 # disappears -- while the TCP proxy stays up and answers HTTP 503 forever.
 # This loop calls the controller (thorium-cdp-ctl heal), which restarts the
@@ -12,12 +12,12 @@
 # TO REMOVE IT: <prefix>/bin/thorium-cdp-watchdog stop
 #
 HERE=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
-[ -z "$HERE" ] && HERE=/data/user/0/com.agy/files/usr/bin
+[ -z "$HERE" ] && HERE=/data/data/com.termux/files/usr/bin
 PREFIX_DIR="${PREFIX:-$(dirname "$HERE")}"
-HOME_DIR="${HOME:-/data/user/0/com.agy/files}"
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
 CTL="$HERE/thorium-cdp-ctl"
-PID_FILE="${THORIUM_WATCHDOG_PID_FILE:-$HOME_DIR/agy-bridge/thorium-cdp-watchdog.pid}"
-LOG_FILE="${THORIUM_WATCHDOG_LOG_FILE:-$HOME_DIR/agy-bridge/thorium-cdp-watchdog.log}"
+PID_FILE="${THORIUM_WATCHDOG_PID_FILE:-$HOME_DIR/mb-bridge/thorium-cdp-watchdog.pid}"
+LOG_FILE="${THORIUM_WATCHDOG_LOG_FILE:-$HOME_DIR/mb-bridge/thorium-cdp-watchdog.log}"
 INTERVAL="${THORIUM_WATCHDOG_INTERVAL:-30}"
 
 export PREFIX="$PREFIX_DIR"

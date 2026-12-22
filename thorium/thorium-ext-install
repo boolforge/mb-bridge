@@ -1,4 +1,4 @@
-#!/data/user/0/com.agy/files/usr/bin/python3
+#!/data/data/com.termux/files/usr/bin/python3
 """
 thorium-ext-install - Install any .crx, .crx3, .zip, or .xpi directly into Thorium Android.
 Supports CRX3 (protobuf SPKI extraction), CRX2, and raw ZIP archives.
@@ -150,7 +150,7 @@ if not {no_restart}:
     subprocess.run(["/system/bin/am", "start", "-n", "org.chromium.thorium/com.google.android.apps.chrome.Main"], check=False)
 print("INSTALLED:", {name!r}, "v" + {version!r}, "ID=" + {ext_id!r})
 """)
-        subprocess.run(["su", "-c", f"/data/user/0/com.agy/files/usr/bin/python3 {helper}"], check=True)
+        subprocess.run(["su", "-c", f"/data/data/com.termux/files/usr/bin/python3 {helper}"], check=True)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

@@ -1,4 +1,4 @@
-#!/data/user/0/com.agy/files/usr/bin/python3
+#!/data/data/com.termux/files/usr/bin/python3
 """
 Thorium Android CDP bridge: 127.0.0.1:9222 <-> @chrome_devtools_remote (abstract AF_UNIX).
 

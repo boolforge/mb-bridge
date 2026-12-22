@@ -23,9 +23,9 @@
 set -u
 
 ADB=${ADB:-adb}
-B=/data/user/0/com.agy/files/usr/bin
-H=/data/user/0/com.agy/files
-RAW=https://raw.githubusercontent.com/boolforge/agy-bridge/feature/thorium-always-on
+B=/data/data/com.termux/files/usr/bin
+H=/data/data/com.termux/files/home
+RAW=https://raw.githubusercontent.com/boolforge/mb-bridge/feature/thorium-always-on
 WORK=$(mktemp -d)
 
 echo "==============================================================="
@@ -56,17 +56,17 @@ echo
 echo "==============================================================="
 echo " 1. THE INSTALLED BINARY (the one that matters on the phone)"
 echo "==============================================================="
-"$ADB" -s "$DEVICE" shell su -c "ls -la $B/agy-bridged; grep -a -c 'cdp_ok' $B/agy-bridged; grep -a -c 'cdp_socket' $B/agy-bridged" || true
+"$ADB" -s "$DEVICE" shell su -c "ls -la $B/mb-bridged; grep -a -c 'cdp_ok' $B/mb-bridged; grep -a -c 'cdp_socket' $B/mb-bridged" || true
 echo "(the two counts must be 1: the daemon reports the state of the CDP)"
 echo
 
 echo "==============================================================="
 echo " 2. RESTART THE BRIDGE (detached)"
 echo "==============================================================="
-"$ADB" -s "$DEVICE" shell su -c "cd $H && HOME=$H PREFIX=$H/usr LD_LIBRARY_PATH=$H/usr/lib PATH=$H/usr/bin:/system/bin:/usr/bin setsid nohup $B/agy-bridge start > /data/local/tmp/agy-bridge-start.log 2>&1 < /dev/null &" || true
+"$ADB" -s "$DEVICE" shell su -c "cd $H && HOME=$H PREFIX=$H/usr LD_LIBRARY_PATH=$H/usr/lib PATH=$H/usr/bin:/system/bin:/usr/bin setsid nohup $B/mb-bridge start > /data/local/tmp/mb-bridge-start.log 2>&1 < /dev/null &" || true
 sleep 12
 echo "--- the log of the start (this is where a failure shows up):"
-"$ADB" -s "$DEVICE" shell su -c "tail -20 /data/local/tmp/agy-bridge-start.log" || true
+"$ADB" -s "$DEVICE" shell su -c "tail -20 /data/local/tmp/mb-bridge-start.log" || true
 "$ADB" -s "$DEVICE" shell su -c "netstat -ltn 2>/dev/null | grep 8787" || true
 echo
 
@@ -91,7 +91,7 @@ echo
 echo "==============================================================="
 echo " 4. THE TUNNEL: /cdp/json/version AND THE DEVTOOLS MCP TAB LIST"
 echo "==============================================================="
-TOKEN=$("$ADB" -s "$DEVICE" shell su -c "cat $H/agy-bridge/token" 2>/dev/null | tr -d '\r')
+TOKEN=$("$ADB" -s "$DEVICE" shell su -c "cat $H/mb-bridge/token" 2>/dev/null | tr -d '\r')
 echo "--- GET $URL/cdp/json/version  (the proxy's port, never the browser's)"
 curl -s --max-time 45 -H "Authorization: Bearer $TOKEN" "$URL/cdp/json/version"
 echo

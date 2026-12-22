@@ -1,8 +1,8 @@
 #!/system/bin/sh
 # Self-healing launcher for supercharged chrome-devtools-mcp connected to Thorium Android.
-export PREFIX="/data/user/0/com.agy/files/usr"
-export HOME="/data/user/0/com.agy/files"
-export TMPDIR="/data/user/0/com.agy/cache"
+export PREFIX="/data/data/com.termux/files/usr"
+export HOME="/data/data/com.termux/files/home"
+export TMPDIR="/data/data/com.termux/cache"
 export LD_LIBRARY_PATH="$PREFIX/lib"
 export OPENSSL_CONF="$PREFIX/etc/tls/openssl.cnf"
 export SSL_CERT_FILE="$PREFIX/etc/tls/cert.pem"
@@ -24,6 +24,6 @@ exec "$PREFIX/bin/node" \
   --experimentalIncludeAllPages \
   --no-usage-statistics \
   --no-performance-crux \
-  --workspace=/data/user/0/com.agy/files \
+  --workspace=/data/data/com.termux/files/home \
   --workspace=/storage/emulated/0 \
   "$@"

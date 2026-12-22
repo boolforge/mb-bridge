@@ -1,4 +1,4 @@
-#!/data/user/0/com.agy/files/usr/bin/python3
+#!/data/data/com.termux/files/usr/bin/python3
 """Thorium CDP controller: keeps the DevTools socket of Thorium alive.
 
 THE HEALTH OF THE CDP IS THE SOCKET, NOT THE PORT
@@ -56,9 +56,9 @@ LOG_FILE = os.environ.get("THORIUM_CDP_LOG_FILE", "/data/local/tmp/thorium-cdp-b
 BROWSER_ARGS = os.environ.get("THORIUM_BROWSER_ARGS", "--remote-debugging-port=9333")
 # The bridge holds this lock while it installs itself: the controller must not
 # restart the browser during a deploy of the owner, or it would undo it.
-HOME_DIR = os.environ.get("HOME", "/data/user/0/com.agy/files")
-DEPLOY_LOCK = os.environ.get("AGY_BRIDGE_DEPLOY_LOCK", os.path.join(HOME_DIR, "agy-bridge", "deploy.lock"))
-DEPLOY_GRACE = int(os.environ.get("AGY_BRIDGE_DEPLOY_GRACE", "900"))
+HOME_DIR = os.environ.get("HOME", "/data/data/com.termux/files/home")
+DEPLOY_LOCK = os.environ.get("MB_BRIDGE_DEPLOY_LOCK", os.path.join(HOME_DIR, "mb-bridge", "deploy.lock"))
+DEPLOY_GRACE = int(os.environ.get("MB_BRIDGE_DEPLOY_GRACE", "900"))
 HERE = os.path.dirname(os.path.abspath(__file__))
 BRIDGE_BIN = os.environ.get("THORIUM_CDP_BRIDGE", os.path.join(HERE, "thorium-cdp-bridge"))
 AM = "/system/bin/am"
@@ -268,7 +268,7 @@ def cmd_status():
 
 
 def deploy_in_flight():
-    """True while `agy-bridge start` is installing itself (the owner's deploy)."""
+    """True while `mb-bridge start` is installing itself (the owner's deploy)."""
     try:
         age = time.time() - os.path.getmtime(DEPLOY_LOCK)
     except OSError:

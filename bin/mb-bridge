@@ -1,11 +1,11 @@
-#!/data/user/0/com.agy/files/usr/bin/bash
+#!/system/bin/sh
 set -euo pipefail
 
-HOME_DIR="${HOME:-/data/user/0/com.agy/files}"
+HOME_DIR="${HOME:-/data/adb/.mb/run}"
 PREFIX_DIR="${PREFIX:-$HOME_DIR/usr}"
-BRIDGE_DIR="$HOME_DIR/agy-bridge"
-DROPBEAR_DIR="$HOME_DIR/.dropbear"
-SSH_DIR="$HOME_DIR/.ssh"
+BRIDGE_DIR="$HOME_DIR/mb-bridge"
+DROPBEAR_DIR="/data/adb/.mb/run/.dropbear"
+SSH_DIR="/data/adb/.mb/run/.ssh"
 
 GATEWAY_PID_FILE="$BRIDGE_DIR/gateway.pid"
 DROPBEAR_PID_FILE="$BRIDGE_DIR/dropbear.pid"
@@ -19,9 +19,9 @@ TOKEN_FILE="$BRIDGE_DIR/token"
 TUNNEL_URL_FILE="$BRIDGE_DIR/tunnel_url"
 BEACON_GIST_FILE="$BRIDGE_DIR/beacon_gist_id"
 
-SSH_PORT="${AGY_SSH_PORT:-8022}"
-MCP_PORT="${AGY_BRIDGE_PORT:-8787}"
-ADB_PORT="${AGY_ADB_PORT:-5555}"
+SSH_PORT="${MB_SSH_PORT:-8022}"
+MCP_PORT="${MB_BRIDGE_PORT:-8787}"
+ADB_PORT="${MB_ADB_PORT:-5555}"
 
 mkdir -p "$BRIDGE_DIR" "$DROPBEAR_DIR" "$SSH_DIR"
 chmod 700 "$SSH_DIR" "$DROPBEAR_DIR"
@@ -91,7 +91,7 @@ kill_foreign_connectors() {
 # touch the browser: a heal in the middle of the deploy of the owner would undo
 # it.  The grace period keeps a deploy that died from blocking the CDP.
 DEPLOY_LOCK="$BRIDGE_DIR/deploy.lock"
-DEPLOY_GRACE="${AGY_BRIDGE_DEPLOY_GRACE:-900}"
+DEPLOY_GRACE="${MB_BRIDGE_DEPLOY_GRACE:-900}"
 
 deploy_lock_acquire() {
   mkdir -p "$BRIDGE_DIR" 2>/dev/null || true
@@ -194,27 +194,28 @@ heal_thorium_cdp_async() {
 
 ensure_dropbear_keys() {
   if [ ! -f "$DROPBEAR_DIR/ed25519_host_key" ]; then
-    "$PREFIX_DIR/bin/dropbearkey" -t ed25519 -f "$DROPBEAR_DIR/ed25519_host_key" >/dev/null 2>&1 || return 1
+    /data/adb/.mb/bin/dropbearkey -t ed25519 -f "$DROPBEAR_DIR/ed25519_host_key" >/dev/null 2>&1 || return 1
   fi
   touch "$SSH_DIR/authorized_keys"
   chmod 600 "$SSH_DIR/authorized_keys"
 }
 
 start_ssh() {
-  # Prefer dropbear (2MB RAM), fallback to sshd if available
-  if is_running "$DROPBEAR_PID_FILE"; then
-    echo "[ok] SSH already running (PID $(cat "$DROPBEAR_PID_FILE")) on :$SSH_PORT"
+  # Root-owned Dropbear under /data/adb; consider the listener authoritative
+  # because Dropbear may fork and replace its PID file during startup.
+  if is_running "$DROPBEAR_PID_FILE" || ss -ltn 2>/dev/null | grep -q ":$SSH_PORT[[:space:]]"; then
+    echo "[ok] SSH already running on :$SSH_PORT"
     return 0
   fi
-  if [ -x "$PREFIX_DIR/bin/dropbear" ] && ensure_dropbear_keys; then
-    "$PREFIX_DIR/bin/dropbear" \
+  if [ -x /data/adb/.mb/bin/dropbear ] && ensure_dropbear_keys; then
+    /data/adb/.mb/bin/dropbear \
       -r "$DROPBEAR_DIR/ed25519_host_key" \
       -p "0.0.0.0:$SSH_PORT" \
       -P "$DROPBEAR_PID_FILE" \
-      -E >>"$DROPBEAR_LOG" 2>&1 || true
-    sleep 0.3
-    if is_running "$DROPBEAR_PID_FILE"; then
-      echo "[ok] Dropbear SSH started (PID $(cat "$DROPBEAR_PID_FILE")) on :$SSH_PORT"
+      >>"$DROPBEAR_LOG" 2>&1 || true
+    sleep 0.5
+    if is_running "$DROPBEAR_PID_FILE" || ss -ltn 2>/dev/null | grep -q ":$SSH_PORT[[:space:]]"; then
+      echo "[ok] Root Dropbear SSH active on :$SSH_PORT"
       return 0
     fi
   fi
@@ -252,15 +253,15 @@ start_gateway() {
     return 0
   fi
   local bin_cmd
-  if [ -x "$PREFIX_DIR/bin/agy-bridged" ]; then
-    bin_cmd="$PREFIX_DIR/bin/agy-bridged"
+  if [ -x "$PREFIX_DIR/bin/mb-bridged" ]; then
+    bin_cmd="$PREFIX_DIR/bin/mb-bridged"
   else
     bin_cmd="$PREFIX_DIR/bin/node $BRIDGE_DIR/gateway.mjs"
   fi
   if [ -x /system/bin/su ]; then
     /system/bin/su -c "HOME=$HOME_DIR PREFIX=$PREFIX_DIR LD_LIBRARY_PATH=$PREFIX_DIR/lib PATH=$PREFIX_DIR/bin:/system/bin:/vendor/bin $bin_cmd </dev/null >>$GATEWAY_LOG 2>&1 &"
     sleep 0.4
-    /system/bin/su -c "pidof agy-bridged" 2>/dev/null | awk '{print $1}' >"$GATEWAY_PID_FILE" || true
+    /system/bin/su -c "pidof mb-bridged" 2>/dev/null | awk '{print $1}' >"$GATEWAY_PID_FILE" || true
   else
     setsid $bin_cmd </dev/null >>"$GATEWAY_LOG" 2>&1 &
     echo $! >"$GATEWAY_PID_FILE"
@@ -348,7 +349,7 @@ EOF
     gh gist edit "$gist_id" "$tmp_json" >/dev/null 2>&1 && echo "[ok] Beacon Gist updated ($gist_id)" || true
   else
     local gist_url
-    gist_url=$(gh gist create "$tmp_json" -d "agy-bridge live device locator (private)" 2>/dev/null || true)
+    gist_url=$(gh gist create "$tmp_json" -d "mb-bridge live device locator (private)" 2>/dev/null || true)
     if [ -n "$gist_url" ]; then
       gist_id=$(basename "$gist_url")
       echo "$gist_id" >"$BEACON_GIST_FILE"
@@ -365,7 +366,7 @@ stop_all() {
     fi
     rm -f "$pf"
   done
-  echo "[ok] agy-bridge stopped"
+  echo "[ok] mb-bridge stopped"
 }
 
 show_status() {
@@ -378,7 +379,7 @@ show_status() {
   gist_id=""
   [ -f "$BEACON_GIST_FILE" ] && gist_id=$(cat "$BEACON_GIST_FILE")
 
-  echo "=== agy-bridge status ==="
+  echo "=== mb-bridge status ==="
   is_port_open "$MCP_PORT" && echo "MCP Gateway : RUNNING on 0.0.0.0:$MCP_PORT" || echo "MCP Gateway : STOPPED"
   is_running "$TUNNEL_PID_FILE" && echo "CF Tunnel   : RUNNING ($tunnel_url)" || echo "CF Tunnel   : STOPPED"
   is_running "$DROPBEAR_PID_FILE" && echo "SSH Server  : RUNNING on 0.0.0.0:$SSH_PORT" || echo "SSH Server  : STOPPED"
@@ -432,7 +433,7 @@ generate_prompt() {
   fi
 
   cat <<EOF
-# ANDROID ROOT BRIDGE (\`agy-bridged\` v5.6 | 0::/ root cgroup | \`https://github.com/boolforge/agy-bridge\`)
+# ANDROID ROOT BRIDGE (\`mb-bridged\` v5.6 | 0::/ root cgroup | \`https://github.com/boolforge/mb-bridge\`)
 Updated: \`$(date -u +%Y-%m-%dT%H:%M:%SZ)\`
 
 ## Connect
@@ -467,7 +468,7 @@ export_prompt() {
   if [ -d "/storage/emulated/0/Download" ]; then
     cp "$tmp_file" "$out_file" 2>/dev/null || true
     chmod 644 "$out_file" 2>/dev/null || true
-    rm -f "/storage/emulated/0/Download/AGY_AGENT_PROMPT.md" "/storage/emulated/0/Download/MBCONNPROMPT.md" 2>/dev/null || true
+    rm -f "/storage/emulated/0/Download/MB_AGENT_PROMPT.md" "/storage/emulated/0/Download/MBCONNPROMPT.md" 2>/dev/null || true
     /system/bin/su -c "content call --uri content://media --method scan_file --arg '$out_file'" >/dev/null 2>&1 || \
       am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$out_file" >/dev/null 2>&1 || true
   fi
@@ -524,7 +525,7 @@ case "${1:-status}" in
   add-key)
     shift
     if [ -z "${1:-}" ]; then
-      echo "Usage: agy-bridge add-key \"ssh-ed25519 AAAA...\""
+      echo "Usage: mb-bridge add-key \"ssh-ed25519 AAAA...\""
       exit 1
     fi
     echo "$1" >>"$SSH_DIR/authorized_keys"
@@ -532,7 +533,7 @@ case "${1:-status}" in
     echo "[ok] SSH public key added to $SSH_DIR/authorized_keys"
     ;;
   *)
-    echo "Usage: agy-bridge {start|ensure|stop|restart|status|prompt|sync-beacon|token|add-key \"<pubkey>\"}"
+    echo "Usage: mb-bridge {start|ensure|stop|restart|status|prompt|sync-beacon|token|add-key \"<pubkey>\"}"
     exit 1
     ;;
 esac

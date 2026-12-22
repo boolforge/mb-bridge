@@ -1,4 +1,4 @@
-#!/data/user/0/com.agy/files/usr/bin/node
+#!/data/data/com.termux/files/usr/bin/node
 /**
  * @fileoverview Thorium Superpowers MCP Server (Stdio JSON-RPC 2.0, zero dependencies).
  *
@@ -26,7 +26,7 @@ const CLUSTERX_EXT_ID = process.env.CLUSTERX_EXT_ID || 'okgcoipohkchfcbgoclmkmoc
 
 function tryStartBridge() {
   try {
-    execFileSync('/system/bin/su', ['-c', '/data/user/0/com.agy/files/usr/bin/thorium-cdp-ctl start'], {
+    execFileSync('/system/bin/su', ['-c', '/data/data/com.termux/files/usr/bin/thorium-cdp-ctl start'], {
       stdio: 'ignore',
       timeout: 5000,
     });

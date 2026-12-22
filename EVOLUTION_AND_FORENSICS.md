@@ -1,11 +1,11 @@
-# agy-bridge — Evolution, Forensics & Chaos Engineering Report
+# mb-bridge — Evolution, Forensics & Chaos Engineering Report
 
 ## 1. Version Evolution
 
 | Version | Runtime / Architecture | Binary Size | Live Memory (Idle) | Key Milestone |
 |---|---|---|---|---|
 | **v1.0** | Node.js (`gateway.mjs`) + `bash` | ~17 KB JS | ~20–25 MB RSS | Initial zero-dep MCP Gateway + Thorium CDP proxy + Cloudflare/DuckDNS/Gist beacon |
-| **v2.0** | Native Rust `agy-bridged` (`std` only) | 417 KB | ~3.5 MB RSS | Zero external crates, `opt-level="z"`, LTO, `strip`, `oom_score_adj = -1000` |
+| **v2.0** | Native Rust `mb-bridged` (`std` only) | 417 KB | ~3.5 MB RSS | Zero external crates, `opt-level="z"`, LTO, `strip`, `oom_score_adj = -1000` |
 | **v3.0** | Rust + Bounded 4×128KB Worker Pool | 417 KB | ~3.5 MB RSS | Lock-free `AtomicU64` telemetry, `TCP_NODELAY`, non-blocking backpressure |
 | **v4.0** | Rust + **Root Cgroup (`0::/`)** + ClosePaw/Shelly | 420 KB | ~3.4 MB RSS | Escaped Android app cgroup (`uid_11573`), rustified `ui_tree`, `mobile_action`, `open_app`, `screen_capture`, `device_doctor`, `memory_note` |
 | **v5.0** | Rust Single-Thread Apex + 19 Native Tools | 438 KB | **0.76 MB PSS / 0.73 MB USS** | Eliminated 5-thread Android Scudo arena bloat; added `packages`, `notify`, `net_info`, `process_ctl`, `logcat_tail`, `settings_ctl`, `intent_send`, `clipboard` |
@@ -16,8 +16,8 @@
 ## 2. Real Bugs Found via Forensics & Fuzzing (and Fixed)
 
 1. **Android `libprocessgroup` / App Freezer Kills (`0::/uid_11573/`)**:
-   - *Forensic proof*: `dmesg` showed `libprocessgroup: Successfully killed process cgroup uid ...` wiping out all processes inside `com.agy`'s cgroup even with `setsid` and `oom_score_adj = -1000`.
-   - *Fix*: Launched `agy-bridged` and `cloudflared` via Magisk `su -c` directly into the **root cgroup (`0::/`)**, completely outside any app UID freezer.
+   - *Forensic proof*: `dmesg` showed `libprocessgroup: Successfully killed process cgroup uid ...` wiping out all processes inside `com.termux`'s cgroup even with `setsid` and `oom_score_adj = -1000`.
+   - *Fix*: Launched `mb-bridged` and `cloudflared` via Magisk `su -c` directly into the **root cgroup (`0::/`)**, completely outside any app UID freezer.
 2. **JSON Stack-Overflow DoS Bomb**:
    - *Finding*: Recursive `JsonParser::parse_arr` / `parse_obj` had no depth cap; 5,000 nested `[` would overflow the stack.
    - *Fix*: Added `MAX_JSON_DEPTH = 64` + strict string-key validation in `parse_obj`. Verified with 5,000-level and 100,000-level bombs (0 crashes).

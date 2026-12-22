@@ -15,7 +15,7 @@ PKG=org.chromium.thorium
 ACT=com.google.android.apps.chrome.Main
 AM=/system/bin/am
 PROXY=http://127.0.0.1:9222
-BIN=/data/user/0/com.agy/files/usr/bin
+BIN=/data/data/com.termux/files/usr/bin
 
 echo "== 1. the state before the kill =="
 echo "browser_pid=$(pidof $PKG 2>/dev/null) socket_count=$(grep -c chrome_devtools_remote /proc/net/unix)"
@@ -29,7 +29,7 @@ echo "browser_pid=$(pidof $PKG 2>/dev/null) socket_count=$(grep -c chrome_devtoo
 echo "proxy: $(curl -s -m 8 $PROXY/json/version)"
 echo
 
-echo "== 3. the heal (the supervisor of agy-bridged, or the watchdog) =="
+echo "== 3. the heal (the supervisor of mb-bridged, or the watchdog) =="
 i=0
 while [ $i -lt 120 ]; do
   sleep 2

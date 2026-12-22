@@ -1,6 +1,6 @@
-#!/data/user/0/com.agy/files/usr/bin/node
+#!/data/data/com.termux/files/usr/bin/node
 /**
- * agy-bridge — Ultra-lightweight MCP Gateway + Device Control + Thorium CDP Proxy
+ * mb-bridge — Ultra-lightweight MCP Gateway + Device Control + Thorium CDP Proxy
  * Zero external npm dependencies. Pure Node.js (~18 MB RAM).
  *
  * Endpoints (all protected by Bearer token via Authorization header or ?token=):
@@ -24,20 +24,20 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, exec } from 'node:child_process';
 
-const HOME = process.env.HOME || '/data/user/0/com.agy/files';
+const HOME = process.env.HOME || '/data/data/com.termux/files/home';
 const PREFIX = process.env.PREFIX || `${HOME}/usr`;
-const PORT = parseInt(process.env.AGY_BRIDGE_PORT || '8787', 10);
-const HOST = process.env.AGY_BRIDGE_HOST || '0.0.0.0';
+const PORT = parseInt(process.env.MB_BRIDGE_PORT || '8787', 10);
+const HOST = process.env.MB_BRIDGE_HOST || '0.0.0.0';
 const CDP_PORT = parseInt(process.env.THORIUM_CDP_PORT || '9222', 10);
-const TOKEN_FILE = path.join(HOME, 'agy-bridge', 'token');
+const TOKEN_FILE = path.join(HOME, 'mb-bridge', 'token');
 
 // Load or generate persistent Bearer token
-let AUTH_TOKEN = process.env.AGY_BRIDGE_TOKEN || '';
+let AUTH_TOKEN = process.env.MB_BRIDGE_TOKEN || '';
 if (!AUTH_TOKEN) {
   if (fs.existsSync(TOKEN_FILE)) {
     AUTH_TOKEN = fs.readFileSync(TOKEN_FILE, 'utf8').trim();
   } else {
-    AUTH_TOKEN = 'agy_' + crypto.randomBytes(24).toString('hex');
+    AUTH_TOKEN = 'mb_' + crypto.randomBytes(24).toString('hex');
     fs.mkdirSync(path.dirname(TOKEN_FILE), { recursive: true });
     fs.writeFileSync(TOKEN_FILE, AUTH_TOKEN + '\n', { mode: 0o600 });
   }
@@ -47,7 +47,7 @@ const BASE_ENV = {
   ...process.env,
   HOME,
   PREFIX,
-  TMPDIR: '/data/user/0/com.agy/cache',
+  TMPDIR: '/data/data/com.termux/cache',
   LD_LIBRARY_PATH: `${PREFIX}/lib`,
   PATH: `${PREFIX}/bin:/system/bin:/vendor/bin`,
   THORIUM_CDP_URL: `http://127.0.0.1:${CDP_PORT}`,
@@ -68,13 +68,13 @@ const STDIO_SERVERS = {
 
 // Crash-proof process guards: never die on malformed packets or broken pipes
 process.on('uncaughtException', (err) => {
-  console.error('[agy-bridge] uncaughtException (recovered):', err?.message || err);
+  console.error('[mb-bridge] uncaughtException (recovered):', err?.message || err);
 });
 process.on('unhandledRejection', (reason) => {
-  console.error('[agy-bridge] unhandledRejection (recovered):', reason);
+  console.error('[mb-bridge] unhandledRejection (recovered):', reason);
 });
 
-const IDLE_REAP_MS = parseInt(process.env.AGY_IDLE_REAP_MS || String(10 * 60 * 1000), 10);
+const IDLE_REAP_MS = parseInt(process.env.MB_IDLE_REAP_MS || String(10 * 60 * 1000), 10);
 
 // ============================================================================
 // 1. Lazy Self-Healing Stdio MCP Bridge (auto-reaps idle children to save RAM)
@@ -102,7 +102,7 @@ class StdioMcpBridge {
     this.proc.stdout.on('data', (chunk) => this._onData(chunk));
     this.proc.stderr.on('data', () => {}); // keep drained
     this.proc.on('error', (err) => {
-      console.error(`[agy-bridge] bridge ${this.name} spawn error:`, err.message);
+      console.error(`[mb-bridge] bridge ${this.name} spawn error:`, err.message);
     });
     this.proc.on('exit', () => {
       for (const [, p] of this.pending) {
@@ -366,7 +366,7 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, service: 'agy-bridge', pid: process.pid }));
+    res.end(JSON.stringify({ ok: true, service: 'mb-bridge', pid: process.pid }));
     return;
   }
 
@@ -516,5 +516,5 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`[agy-bridge] Listening on http://${HOST}:${PORT} (PID ${process.pid})`);
+  console.log(`[mb-bridge] Listening on http://${HOST}:${PORT} (PID ${process.pid})`);
 });
